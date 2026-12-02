@@ -1,0 +1,15 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow480132.mathoverflow_480132",
+    "Mathoverflow480132.mathoverflow_480132_not_equational",
+    "Mathoverflow480132.implies_iff_implies_zero"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

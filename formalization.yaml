@@ -1,0 +1,113 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "A Quasi-Equation Strictly Between Adjacent Magma Equations (MathOverflow 480132)"
+  description: >-
+    Unconditional, constructive Lean 4 resolution of MathOverflow question 480132
+    (October 2024; cross-posted as Mathematics Stack Exchange question 4977362),
+    with companion AMS LaTeX paper in paper/mathoverflow_480132.tex. Proves
+    uniformly across every universe level Type u that in the signature of a
+    single binary operation there exist two single equations e < e' under
+    semantic implication with no single equation strictly between them yet a
+    two-premise quasi-equation q satisfying e < q < e', whose model class is not
+    axiomatized by any finite or infinite set of equations.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.RA", "math.LO"]
+  msc2020: ["08B05", "08C15", "20N02"]
+
+sources:
+  - title: "A Quasi-Equation Strictly Between Adjacent Magma Equations: A Resolution of MathOverflow Question 480132"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/mathoverflow_480132.tex"
+    relationship: "other"
+    note: "Original explicit construction, covering proof, non-equationality theorem, and universe-invariance proof first presented here together with its standalone AMS LaTeX exposition (paper/mathoverflow_480132.tex, paper/mathoverflow_480132.pdf)."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Are there two equations with no equation strictly between them, but at least one quasi-equation between them?"
+    contributors:
+      - name: "user107952"
+        role: "problem-proposer"
+    id: "https://mathoverflow.net/questions/480132"
+    type: "web post"
+    location: "https://mathoverflow.net/questions/480132"
+    relationship: "background"
+    note: "MathOverflow question 480132 (October 2024; cross-posted as Mathematics Stack Exchange question 4977362) asking whether the implication order on single equations in a single binary operation admits a covering pair E < E' interpolated by a quasi-equation Q with E < Q < E'."
+    license: "CC-BY-SA-4.0"
+    author_endorsement: "not-contacted"
+  - title: "Algebraic Theory of Quasivarieties"
+    authors:
+      - "Viktor A. Gorbunov"
+    type: "book"
+    location: "Siberian School of Algebra and Logic, Plenum Publishing, New York, 1998"
+    relationship: "background"
+    note: "Standard universal-algebra reference on quasi-equations, quasivarieties, and their relation to equational classes."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+
+status:
+  scope: >-
+    Complete, self-contained, constructive affirmative resolution of
+    MathOverflow question 480132 across all universe levels Type u in the exact
+    single-binary-operation signature posed, together with a strengthened
+    non-equationality theorem proving that the interpolating quasi-equation is
+    not semantically equivalent to any (finite or infinite) set of equations,
+    and an unconditional proof of universe invariance for quasi-equational
+    semantic implication.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system performing explicit witness construction, syntactic covering proof, Lean 4 formalization, independent referee and comparator verification, and companion LaTeX paper authoring."
+      cost:
+        wall_time: "approximately 20 minutes end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from MathOverflow question 480132; formalized directly over minimal core definitions without sorry, Classical.choice, decide tactic, native_decide, or custom axioms, and audited independently."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered the explicit equations, quasi-equation, and separating finite magmas, wrote Mathoverflow480132.lean, and prepared paper/mathoverflow_480132.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and comparator (zero sorry, zero Classical.choice, zero decide tactic or native_decide, zero maxHeartbeats overrides, depending solely on propext and Quot.sound), verbatim fidelity audit against MathOverflow question 480132, and programmatic declaration-level alignment check against paper/mathoverflow_480132.tex."
+
+alignment:
+  namespace: "Mathoverflow480132"
+  statements:
+    - source: "Theorem 1.1 (paper/mathoverflow_480132.tex); affirmative resolution of MathOverflow 480132"
+      lean: "Mathoverflow480132.mathoverflow_480132"
+      module: "Mathoverflow480132"
+      status: "proved"
+      note: "Exhibits equations e < e' in one binary operation with no single equation strictly between them and a quasi-equation q satisfying e < q < e', uniformly over Type u."
+    - source: "Theorem 1.2 (paper/mathoverflow_480132.tex); strengthened non-equational interpolation"
+      lean: "Mathoverflow480132.mathoverflow_480132_not_equational"
+      module: "Mathoverflow480132"
+      status: "proved"
+      note: "Proves in addition that the model class of the interpolating quasi-equation q is not axiomatized by any finite or infinite set of equations."
+    - source: "Proposition 2.1 (paper/mathoverflow_480132.tex); universe invariance of quasi-equational implication"
+      lean: "Mathoverflow480132.implies_iff_implies_zero"
+      module: "Mathoverflow480132"
+      status: "proved"
+      note: "Proves that semantic implication of quasi-equations over Type u coincides with semantic implication over Type 0 via ULift and countable term-quotient reflection."
+
+acknowledgements: "Built with Lean 4 and Mathlib by the mathlib community. Problem statement sourced from MathOverflow question 480132."

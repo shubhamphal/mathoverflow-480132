@@ -1,0 +1,442 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[margin=1.1in]{geometry}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\emergencystretch}{1.5em}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Eq}{\mathrm{Eq}}
+\newcommand{\Qeq}{\mathrm{Qeq}}
+\newcommand{\Mod}{\mathrm{Mod}}
+\newcommand{\Th}{\mathrm{Th}}
+\newcommand{\HSP}{\mathrm{HSP}}
+\newcommand{\SP}{\mathrm{SP}}
+\newcommand{\lcode}[1]{\texttt{#1}}
+\newcommand{\leandecl}[2]{\lcode{#1} (line~#2)}
+
+\title[A Quasi-Equation Between Adjacent Magma Equations]{A Quasi-Equation Strictly Between Adjacent Magma Equations:\\A Resolution of MathOverflow Question 480132}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+\date{December 2026}
+
+\subjclass[2020]{Primary 08B05, 08C15; Secondary 20N02}
+\keywords{Equational logic, quasi-equations, magmas, implication preorder, covering pairs, quasivarieties, Lean 4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+In the signature of a single binary operation $*$, order equations and quasi-equations by $p < q$ whenever $q$ semantically implies $p$ across all magmas and $p$ does not imply $q$.
+Answering MathOverflow question~480132 in the affirmative, we prove that the equations $e : (x_0 * x_1) * x_2 = x_3 * (x_4 * x_5)$ and $e' : x_0 * x_1 = x_2 * x_3$ satisfy $e < e'$ with no single equation $e''$ satisfying $e < e'' < e'$, while the two-premise quasi-equation
+\[
+  q : \bigl(x_0 * x_1 = x_2 * x_3 \;\wedge\; x_0 * x_2 = x_7 * (x_8 * x_9)\bigr)
+      \longrightarrow x_0 * x_1 = x_4 * (x_5 * x_6)
+\]
+satisfies $e < q < e'$.
+We further prove that the model class of $q$ is not axiomatized by any finite or infinite set of equations, and that semantic implication of quasi-equations is invariant under choice of universe level.
+All results are proved constructively and formally verified in Lean~4, depending only on propositional extensionality and quotient soundness.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Main Results}\label{sec:intro}
+
+The implication preorder on single magma identities---equations $t = s$ in the signature of one binary operation $*$---is a classical object in universal algebra~\cite{Birkhoff1935,KalickiScott1955,Tarski1968,McKenzie1971,Taylor1979,Jezek1981,McNulty1992} and the central focus of the recent Equational Theories Project~\cite{ETP2025}.
+Every single equation is also a zero-premise \emph{quasi-equation} (universal strict Horn formula)
+\begin{equation}\label{eq:qeq-form}
+  \bigl(p_1 = r_1 \;\wedge\; \cdots \;\wedge\; p_m = r_m\bigr) \longrightarrow t = s
+  \qquad (m \ge 0),
+\end{equation}
+so the set $\Eq$ of single magma equations embeds naturally into the set $\Qeq$ of single magma quasi-equations~\cite{Malcev1966,Malcev1973,Gorbunov1998}.
+For $p, q \in \Qeq$, write $p \le q$ if $q$ semantically implies $p$ (every magma validating $q$ also validates $p$), and write $p < q$ if $p \le q$ and $q \not\le p$, so larger elements are logically stronger.
+
+MathOverflow question~480132~\cite{MO480132} (cross-posted from Mathematics Stack Exchange question~4977362) asks whether there exist two equations $e, e' \in \Eq$ forming a covering pair in $(\Eq, <)$---that is, $e < e'$ and there is no $e'' \in \Eq$ with $e < e'' < e'$---that is nevertheless strictly interpolated in $(\Qeq, <)$ by some quasi-equation $q \in \Qeq$ satisfying $e < q < e'$.
+
+We answer this question in the affirmative via an explicit finite construction among $3$-nilpotent magmas.
+To fix notation matching our Lean~4 formalization, let $\mathcal{T}$ (\leandecl{Term}{49}) denote the inductive set of magma terms built from countably many variables $x_i$ ($i \in \N$) by a single binary operation $*$.
+Given a magma $(A, *)$ and an assignment $\sigma : \N \to A$, term evaluation $\sigma(t) \in A$ (\leandecl{Term.eval}{54}) is defined recursively by $\sigma(x_i) = \sigma(i)$ and $\sigma(t * s) = \sigma(t) * \sigma(s)$.
+An equation $e = (t, s) \in \Eq := \mathcal{T} \times \mathcal{T}$ (\leandecl{Equation}{59}) holds under $\sigma$ (\leandecl{Equation.holds}{62}) if $\sigma(t) = \sigma(s)$.
+A quasi-equation $q \in \Qeq$ (\leandecl{QuasiEquation}{66}) consists of a finite (possibly empty) list of premise equations $(p_1, \dots, p_m)$ and a conclusion equation $c$; it is \emph{valid} in $(A, *)$ (\leandecl{QuasiEquation.valid}{73}), written $(A, *) \models q$, if for every $\sigma : \N \to A$ satisfying all $p_j$ ($1 \le j \le m$), $\sigma$ also satisfies $c$.
+Each $e \in \Eq$ is identified with the zero-premise quasi-equation $\iota(e) = ((), e) \in \Qeq$ (\leandecl{asQuasi}{77}).
+Fixing any universe $\mathcal{U}$, write $p \models_{\mathcal{U}} q$ (\leandecl{implies}{80}) if $(A, *) \models p$ implies $(A, *) \models q$ for every magma $(A, *)$ with $A \in \mathcal{U}$, and write $p <_{\mathcal{U}} q$ (\leandecl{strictlyBelow}{84}) if $q \models_{\mathcal{U}} p$ and $p \not\models_{\mathcal{U}} q$.
+
+\begin{remark}[Empty carriers and preorder orientation]\label{rem:empty}
+If $A = \varnothing$, there is no map $\sigma : \N \to A$, so $(A, *) \models q$ holds vacuously for every $q \in \Qeq$; hence restricting $\models_{\mathcal{U}}$ to nonempty magmas yields the exact same relation.
+Note also that the existence of $e, e' \in \Eq$ and $q \in \Qeq$ with $e < e'$, no $e'' \in \Eq$ satisfying $e < e'' < e'$, and $e < q < e'$ is invariant under reversing the strict order $<$ (exchanging $e$ and $e'$).
+\end{remark}
+
+Define the two equations $e, e' \in \Eq$ (\leandecl{eqWeak}{88}, \leandecl{eqStrong}{92}) and the two-premise quasi-equation $q \in \Qeq$ (\leandecl{quasiMid}{97}) by
+\begin{align}
+  e &:\quad (x_0 * x_1) * x_2 = x_3 * (x_4 * x_5), \label{eq:e-def} \\
+  e' &:\quad x_0 * x_1 = x_2 * x_3, \label{eq:eprime-def} \\
+  q &:\quad \bigl(x_0 * x_1 = x_2 * x_3 \;\wedge\; x_0 * x_2 = x_7 * (x_8 * x_9)\bigr)
+      \longrightarrow x_0 * x_1 = x_4 * (x_5 * x_6). \label{eq:q-def}
+\end{align}
+In any nonempty magma $(A, *)$, validity of $e'$ asserts that $*$ is constant (a \emph{zero magma}: $a * b = 0$ for a unique absorbing element $0 \in A$), whereas validity of $e$ asserts that all left-associated and right-associated triple products equal a single element $0 \in A$ (a \emph{$3$-nilpotent magma}: $(a * b) * c = d * (r * s) = 0$).
+Under $e$, the quasi-equation $q$ simplifies to the conditional annihilation law
+\[
+  \bigl(x_0 * x_1 = x_2 * x_3 \;\wedge\; x_0 * x_2 = 0\bigr) \longrightarrow x_0 * x_1 = 0,
+\]
+forbidding two non-zero products $x_0 * x_1 = x_2 * x_3 \ne 0$ whose left factors annihilate ($x_0 * x_2 = 0$), while the unguarded triple products in~\eqref{eq:q-def} ensure that $q$ already implies $e$ on its own without appending $e$ as a separate axiom.
+
+\begin{theorem}[Resolution of MO 480132; \leandecl{mathoverflow\_\allowbreak{}480132}{752}]\label{thm:main}
+In every universe $\mathcal{U}$, there exist equations $e, e' \in \Eq$ such that:
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+  \item $\iota(e) <_{\mathcal{U}} \iota(e')$;
+  \item there is no single equation $e'' \in \Eq$ with $\iota(e) <_{\mathcal{U}} \iota(e'') <_{\mathcal{U}} \iota(e')$; and
+  \item there exists a quasi-equation $q \in \Qeq$ with $\iota(e) <_{\mathcal{U}} q <_{\mathcal{U}} \iota(e')$.
+\end{enumerate}
+Explicitly, the triple $(e, e', q)$ of \eqref{eq:e-def}--\eqref{eq:q-def} satisfies \textup{(i)}--\textup{(iii)}.
+\end{theorem}
+
+Because the interval $[\Th(e), \Th(e')]$ in the lattice of multi-equation equational theories is strictly larger than $\{e, e'\}$ (for example, it contains $\Th(e,\, x_0 * x_1 = x_1 * x_0)$; see Remark~\ref{rem:lattice}), it is natural to ask whether our interpolating quasi-equation $q$ could be equivalent to a finite or infinite conjunction of equations.
+Our second theorem rules this out completely: the quasivariety $\Mod(q)$ is not a variety at all.
+
+\begin{theorem}[Non-equationality; \leandecl{mathoverflow\_\allowbreak{}480132\_\allowbreak{}not\_\allowbreak{}equational}{780}]\label{thm:noneq}
+In every universe $\mathcal{U}$, the witnessing triple $(e, e', q)$ of \eqref{eq:e-def}--\eqref{eq:q-def} satisfies \textup{(i)}--\textup{(iii)} of Theorem~\ref{thm:main} and, in addition, there is no set of equations $T \subseteq \Eq$ \textup{(}finite or infinite\textup{)} such that for every magma $(A, *)$ with $A \in \mathcal{U}$,
+\[
+  (A, *) \models q \iff \forall d \in T,\; (A, *) \models \iota(d).
+\]
+\end{theorem}
+
+The proofs of Theorems~\ref{thm:main} and~\ref{thm:noneq} are completely elementary and constructive, using only three explicit finite magmas of orders $3$ and $4$, the two-element zero magma, and the two-element meet-semilattice $(\{0, 1\}, \wedge)$.
+Section~\ref{sec:proofs} establishes universe invariance (Proposition~\ref{prop:univ}), the strict chain $e < q < e'$, the covering property in $(\Eq, <)$, and the non-equationality of $q$.
+Section~\ref{sec:remarks} contrasts single-equation covers with covers in the full lattice of magma varieties and records the Lean~4 formalization.
+
+\section{Proofs of the Main Theorems}\label{sec:proofs}
+
+\subsection{Universe invariance of quasi-equational implication}
+
+Let $\mathcal{U}_0$ denote the base universe of small sets (corresponding to \lcode{Type 0} in Lean~4) and let $\mathcal{U}$ be any universe (\lcode{Type u}).
+
+\begin{proposition}[Universe invariance; \leandecl{implies\_\allowbreak{}iff\_\allowbreak{}implies\_\allowbreak{}zero}{132}]\label{prop:univ}
+For all quasi-equations $p, q \in \Qeq$, one has $p \models_{\mathcal{U}} q$ if and only if $p \models_{\mathcal{U}_0} q$.
+Consequently, $p <_{\mathcal{U}} q$ if and only if $p <_{\mathcal{U}_0} q$ \textup{(}\leandecl{strictlyBelow\_\allowbreak{}iff\_\allowbreak{}strictlyBelow\_\allowbreak{}zero}{188}\textup{)}.
+\end{proposition}
+
+\begin{proof}
+Suppose first that $p \models_{\mathcal{U}} q$, and let $(A, *)$ be a magma with $A \in \mathcal{U}_0$ and $(A, *) \models p$.
+Lifting $A$ to an isomorphic copy $\widehat{A} \in \mathcal{U}$ (via \lcode{ULift}) with lifted operation $\widehat{x} \,\widehat{*}\, \widehat{y} := \widehat{x * y}$ preserves validity of every quasi-equation in both directions.
+Thus $(\widehat{A}, \widehat{*}) \models p$, hence $(\widehat{A}, \widehat{*}) \models q$ by hypothesis, and pulling back yields $(A, *) \models q$.
+
+Conversely, suppose $p \models_{\mathcal{U}_0} q$, let $(A, *)$ be a magma with $A \in \mathcal{U}$ and $(A, *) \models p$, and let $\sigma : \N \to A$ satisfy every premise of $q$.
+Define an equivalence relation $\sim$ on the countable term set $\mathcal{T} \in \mathcal{U}_0$ by
+\[
+  s \sim t \iff \sigma(s) = \sigma(t).
+\]
+If $s_1 \sim t_1$ and $s_2 \sim t_2$, then $\sigma(s_1 * s_2) = \sigma(s_1) * \sigma(s_2) = \sigma(t_1) * \sigma(t_2) = \sigma(t_1 * t_2)$, so the quotient $Q := \mathcal{T}/{\sim} \in \mathcal{U}_0$ inherits a well-defined binary operation $[s] *_Q [t] := [s * t]$, and the induced map $\ell : Q \to A$, $\ell([s]) := \sigma(s)$, is an injective magma homomorphism (identifying $Q$ with the submagma of $A$ generated by $\sigma(\N)$).
+In particular, by structural induction on $s \in \mathcal{T}$, every assignment $\tau : \N \to Q$ satisfies
+\begin{equation}\label{eq:lift-eval}
+  \ell\bigl(\tau(s)\bigr) = (\ell \circ \tau)(s).
+\end{equation}
+Because quasi-equations are preserved by injective homomorphisms, $(Q, *_Q) \models p$: if $\tau : \N \to Q$ satisfies all premises of $p$, applying $\ell$ and~\eqref{eq:lift-eval} shows that $\ell \circ \tau : \N \to A$ satisfies all premises of $p$, hence satisfies the conclusion of $p$ in $A$, and injectivity of $\ell$ gives the conclusion of $p$ for $\tau$ in $Q$.
+Since $Q \in \mathcal{U}_0$ and $p \models_{\mathcal{U}_0} q$, we obtain $(Q, *_Q) \models q$.
+Consider $\tau_0 : \N \to Q$ given by $\tau_0(k) := [x_k]$, for which $\ell \circ \tau_0 = \sigma$.
+For every premise $(u, v)$ of $q$, we have $\ell(\tau_0(u)) = \sigma(u) = \sigma(v) = \ell(\tau_0(v))$, so $\tau_0(u) = \tau_0(v)$ by injectivity of $\ell$.
+Hence $\tau_0$ satisfies the conclusion $(t, s)$ of $q$ in $Q$, and applying $\ell$ once more yields $\sigma(t) = \sigma(s)$.
+\end{proof}
+
+By Proposition~\ref{prop:univ}, we work in $\mathcal{U}_0$ for the remainder of the proof and write $\models$ and $<$ without subscript.
+Observe that in any model $(A, *)$ of $e$ containing an element $z \in A$, putting $c_0 := (z * z) * z$ gives
+\begin{equation}\label{eq:c0-absorb}
+  (a * b) * c = c_0 = d * (r * s) \qquad \text{for all } a, b, c, d, r, s \in A,
+\end{equation}
+since $(a * b) * c = z * (z * z) = (z * z) * z = c_0$ and $d * (r * s) = (z * z) * z = c_0$.
+In particular, $c_0 * w = w * c_0 = c_0$ for all $w \in A$.
+
+\subsection{The three finite separating magmas and the strict chain \texorpdfstring{$e < q < e'$}{e < q < e'}}
+
+Define three finite magmas $M_A = (\{0, 1, 2\}, *_A)$ (\leandecl{opA}{227}), $M_B = (\{0, 1, 2, 3\}, *_B)$ (\leandecl{opB}{234}), and $M_L = (\{0, 1, 2\}, *_L)$ (\leandecl{opL}{241}) by specifying their unique non-zero products:
+\begin{align*}
+  x *_A y &:= \begin{cases} 2, & x = y = 1, \\ 0, & \text{otherwise}, \end{cases}
+  &
+  x *_B y &:= \begin{cases} 3, & (x, y) \in \{(1, 1), (2, 2)\}, \\ 0, & \text{otherwise}, \end{cases}
+  \\[4pt]
+  x *_L y &:= \begin{cases} 2, & (x, y) = (1, 2), \\ 0, & \text{otherwise}. \end{cases}
+\end{align*}
+
+\begin{lemma}[Strict chain; \leandecl{strictlyBelow\_\allowbreak{}eqWeak\_\allowbreak{}quasiMid}{352}, \leandecl{strictlyBelow\_\allowbreak{}quasiMid\_\allowbreak{}eqStrong}{355}, \leandecl{strictlyBelow\_\allowbreak{}eqWeak\_\allowbreak{}eqStrong}{358}]\label{lem:chain}
+The formulas $e, e', q$ of \eqref{eq:e-def}--\eqref{eq:q-def} satisfy $\iota(e) < q < \iota(e')$, and hence $\iota(e) < \iota(e')$.
+\end{lemma}
+
+\begin{proof}
+We establish the four required assertions.
+
+\smallskip
+\noindent\emph{1. $\iota(e') \models q$ \textup{(}\leandecl{implies\_\allowbreak{}eqStrong\_\allowbreak{}quasiMid}{301}\textup{)}.}
+If $(A, *) \models \iota(e')$, then $a * b = c * d$ for all $a, b, c, d \in A$.
+For any $\sigma : \N \to A$, the conclusion $\sigma(0) * \sigma(1) = \sigma(4) * (\sigma(5) * \sigma(6))$ of $q$ equates two binary products and therefore holds unconditionally.
+
+\smallskip
+\noindent\emph{2. $q \not\models \iota(e')$ \textup{(}\leandecl{valid\_\allowbreak{}quasiMid\_\allowbreak{}opA}{252}, \leandecl{not\_\allowbreak{}implies\_\allowbreak{}quasiMid\_\allowbreak{}eqStrong}{305}\textup{)}.}
+We check that $M_A \models q$ while $M_A \not\models \iota(e')$.
+Since $x *_A y \in \{0, 2\}$ is never equal to $1$, every right triple product $u *_A (v *_A w)$ equals $0$.
+Given $\sigma : \N \to \{0, 1, 2\}$ satisfying the premises
+\[
+  \sigma(0) *_A \sigma(1) = \sigma(2) *_A \sigma(3), \qquad
+  \sigma(0) *_A \sigma(2) = \sigma(7) *_A \bigl(\sigma(8) *_A \sigma(9)\bigr) = 0,
+\]
+we must show $\sigma(0) *_A \sigma(1) = \sigma(4) *_A (\sigma(5) *_A \sigma(6)) = 0$.
+If not, then $\sigma(0) = \sigma(1) = 1$ and $\sigma(0) *_A \sigma(1) = 2$; the first premise then yields $\sigma(2) *_A \sigma(3) = 2$, forcing $\sigma(2) = \sigma(3) = 1$; consequently $\sigma(0) *_A \sigma(2) = 1 *_A 1 = 2$, contradicting the second premise.
+Hence $M_A \models q$.
+On the other hand, $1 *_A 1 = 2 \ne 0 = 0 *_A 0$, so $M_A \not\models \iota(e')$.
+
+\smallskip
+\noindent\emph{3. $q \models \iota(e)$ \textup{(}\leandecl{implies\_\allowbreak{}quasiMid\_\allowbreak{}eqWeak}{313}\textup{)}.}
+Let $(A, *) \models q$ and let $a, b, c, d, r, s \in A$ be arbitrary.
+Define $\tau : \N \to A$ by
+\[
+  \bigl(\tau(0), \tau(1), \tau(2), \tau(3), \tau(4), \tau(5), \tau(6), \tau(7), \tau(8), \tau(9)\bigr)
+  := (a * b,\, c,\, a * b,\, c,\, d,\, r,\, s,\, a * b,\, a,\, b)
+\]
+(and $\tau(k) := b$ for $k \ge 10$).
+Under $\tau$, the two premises of $q$ read
+\[
+  (a * b) * c = (a * b) * c \qquad \text{and} \qquad
+  (a * b) * (a * b) = (a * b) * (a * b),
+\]
+both of which hold by reflexivity.
+Applying $(A, *) \models q$ to $\tau$ yields the conclusion $(a * b) * c = d * (r * s)$.
+Hence $(A, *) \models \iota(e)$.
+
+\smallskip
+\noindent\emph{4. $\iota(e) \not\models q$ \textup{(}\leandecl{not\_\allowbreak{}valid\_\allowbreak{}quasiMid\_\allowbreak{}opB}{283}, \leandecl{not\_\allowbreak{}implies\_\allowbreak{}eqWeak\_\allowbreak{}quasiMid}{337}\textup{)}.}
+In $M_B$, every binary product lies in $\{0, 3\}$, and both $0$ and $3$ annihilate on the left and on the right, so $(u *_B v) *_B w = 0 = u' *_B (v' *_B w')$ for all $u, v, w, u', v', w' \in \{0, 1, 2, 3\}$; thus $M_B \models \iota(e)$.
+Define $\tau : \N \to \{0, 1, 2, 3\}$ by $(\tau(0), \tau(1), \tau(2), \tau(3)) = (1, 1, 2, 2)$ and $\tau(k) = 0$ for $k \ge 4$.
+Then both premises of $q$ hold in $M_B$, since $1 *_B 1 = 3 = 2 *_B 2$ and $1 *_B 2 = 0 = 0 *_B (0 *_B 0)$, whereas the conclusion fails because $1 *_B 1 = 3 \ne 0 = 0 *_B (0 *_B 0)$.
+Thus $M_B \not\models q$.
+
+\smallskip
+Finally, transitivity of $\models$ gives $\iota(e') \models \iota(e)$, and if $\iota(e) \models \iota(e')$ held then $\iota(e') \models q$ would yield $\iota(e) \models q$, a contradiction; hence $\iota(e) < \iota(e')$.
+\end{proof}
+
+\subsection{Covering property of \texorpdfstring{$e < e'$}{e < e'} in single equations}
+
+For a term $s \in \mathcal{T}$, define its \emph{rightmost variable} $\rho(s) \in \N$ (\leandecl{Term.rightVar}{366}) by $\rho(x_j) = j$ and $\rho(l * r) = \rho(r)$, and its \emph{mirror} $s^{\mathrm{op}} \in \mathcal{T}$ (\leandecl{Term.mirror}{371}) by $x_i^{\mathrm{op}} = x_i$ and $(l * r)^{\mathrm{op}} = r^{\mathrm{op}} * l^{\mathrm{op}}$, so that evaluating $s^{\mathrm{op}}$ in $(A, *)$ coincides with evaluating $s$ in the opposite magma $(A, *^{\mathrm{op}})$ with $x *^{\mathrm{op}} y = y * x$.
+
+Call a term $s \in \mathcal{T}$ a \emph{right comb} (\leandecl{Term.isRightComb}{382}) if it is right-associated of the form
+\[
+  s = x_{i_1} * \bigl(x_{i_2} * \cdots * (x_{i_m} * x_j)\cdots\bigr)
+  \qquad \text{with } m \ge 1 \text{ and } j \notin \{i_1, \dots, i_m\}.
+\]
+Dually, $s$ is a \emph{left comb} if $s^{\mathrm{op}}$ is a right comb, that is, $s = (\cdots(x_j * x_{i_m}) * \cdots * x_{i_2}) * x_{i_1}$ with $m \ge 1$ and $j \notin \{i_1, \dots, i_m\}$.
+Say that $s$ has \emph{depth at least~$2$} (\leandecl{Term.isDepthGe2}{443}) if $s$ has the form $(l_1 * l_2) * r$ or $l * (r_1 * r_2)$; thus every non-variable term either has depth at least~$2$ or equals $x_a * x_b$ for some $a, b \in \N$.
+
+\begin{lemma}[Evaluation in $M_L$; \leandecl{eval\_\allowbreak{}opL\_\allowbreak{}eq\_\allowbreak{}zero\_\allowbreak{}of\_\allowbreak{}not\_\allowbreak{}rightComb}{398}]\label{lem:opL}
+If $s \in \mathcal{T}$ is neither a variable nor a right comb, then $\sigma(s) = 0$ in $M_L$ for every assignment $\sigma : \N \to \{0, 1, 2\}$.
+\end{lemma}
+
+\begin{proof}
+Note first that $x *_L y \ne 1$ and $x *_L x = 0$ for all $x, y \in \{0, 1, 2\}$, and that by a straightforward induction on $s$, $\sigma(s) = 2$ in $M_L$ implies $\sigma(\rho(s)) = 2$ (as $u *_L v = 2$ forces $v = 2$).
+
+We now proceed by structural induction on $s$:
+\begin{itemize}[nosep]
+  \item If $s = (l_1 * l_2) * r$, then $\sigma(l_1 * l_2) \ne 1$, so $\sigma(s) = \sigma(l_1 * l_2) *_L \sigma(r) = 0$.
+  \item If $s = x_i * x_j$, failure of the right-comb condition gives $i = j$, so $\sigma(s) = \sigma(i) *_L \sigma(i) = 0$.
+  \item If $s = x_i * (r_1 * r_2)$, failure of the right-comb condition gives either that $r := r_1 * r_2$ is not a right comb---in which case $\sigma(r) = 0$ by the inductive hypothesis and $\sigma(s) = \sigma(i) *_L 0 = 0$---or that $i = \rho(r)$.
+  In the latter case, if $\sigma(s) \ne 0$, then $\sigma(i) = 1$ and $\sigma(r) = 2$; but $\sigma(r) = 2$ forces $\sigma(\rho(r)) = 2$, contradicting $\sigma(i) = 1$ since $i = \rho(r)$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{proposition}[Adjacency in $(\Eq, <)$; \leandecl{no\_\allowbreak{}equation\_\allowbreak{}strictly\_\allowbreak{}between}{549}]\label{prop:adj}
+There is no single equation $e'' \in \Eq$ such that $\iota(e) < \iota(e'') < \iota(e')$.
+\end{proposition}
+
+\begin{proof}
+Suppose for contradiction that $e'' = (t, u) \in \Eq$ satisfies $\iota(e) < \iota(e'') < \iota(e')$, so $\iota(e'') \models \iota(e)$, $\iota(e) \not\models \iota(e'')$, $\iota(e') \models \iota(e'')$, and $\iota(e'') \not\models \iota(e')$.
+
+\smallskip
+\noindent\emph{Step 1 (Neither $t$ nor $u$ is a variable).}
+Consider the two-element zero magma $Z_2 = (\{0, 1\}, *_0)$ with $x *_0 y = 0$ for all $x, y$.
+Clearly $Z_2 \models \iota(e')$, so $Z_2 \models \iota(e'')$.
+If $t = x_k$, there are three cases: if $u = x_k$, then $e''$ is valid in every magma, contradicting $\iota(e) \not\models \iota(e'')$; if $u = x_j$ with $j \ne k$, the assignment $\sigma(k) = 1$ and $\sigma(m) = 0$ ($m \ne k$) gives $1 = 0$ in $Z_2$; if $u = u_1 * u_2$, the constant assignment $\sigma \equiv 1$ gives $1 = 0$ in $Z_2$.
+Thus $t$ is not a variable, and symmetrically $u$ is not a variable.
+
+\smallskip
+\noindent\emph{Step 2 (Right-comb and left-comb constraints).}
+The magma $M_L$ fails $\iota(e)$ because $(1 *_L 1) *_L 2 = 0 *_L 2 = 0 \ne 2 = 1 *_L (1 *_L 2)$.
+If neither $t$ nor $u$ were a right comb, Lemma~\ref{lem:opL} would give $\sigma(t) = 0 = \sigma(u)$ for every $\sigma : \N \to \{0, 1, 2\}$, so $M_L \models \iota(e'')$ and hence $M_L \models \iota(e)$, a contradiction.
+Therefore at least one of $t, u$ is a right comb.
+Dually, $M_L^{\mathrm{op}}$ also fails $\iota(e)$ (as $(2 *_L^{\mathrm{op}} 1) *_L^{\mathrm{op}} 1 = 1 *_L (1 *_L 2) = 2 \ne 0$), so applying Lemma~\ref{lem:opL} to $t^{\mathrm{op}}$ and $u^{\mathrm{op}}$ shows that at least one of $t, u$ is a left comb.
+
+Observe that no term $s$ of depth at least~$2$ is both a right comb and a left comb: a right comb of depth at least~$2$ has the form $x_i * (r_1 * r_2)$, whose mirror $(r_2^{\mathrm{op}} * r_1^{\mathrm{op}}) * x_i$ has a composite left factor and so is not a right comb.
+Moreover, by~\eqref{eq:c0-absorb}, in any model $(A, *)$ of $\iota(e)$ with $z \in A$ and $c_0 = (z * z) * z$, every term $s$ of depth at least~$2$ satisfies $\sigma(s) = c_0$ for every $\sigma : \N \to A$.
+
+\smallskip
+\noindent\emph{Step 3 (Case analysis on the depths of $t$ and $u$).}
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=*,nosep]
+  \item \emph{Both $t$ and $u$ have depth $\ge 2$.}
+  For any $(A, *) \models \iota(e)$ and $\sigma : \N \to A$, putting $z = \sigma(0)$ gives $\sigma(t) = c_0 = \sigma(u)$.
+  Hence $\iota(e) \models \iota(e'')$, a contradiction.
+
+  \item \emph{One side has depth $1$ and the other has depth $\ge 2$.}
+  By symmetry of equality we may assume $t = x_a * x_b$ and $u$ has depth $\ge 2$.
+  If $a = b$, then $x_a * x_a$ is neither a right comb nor a left comb, forcing $u$ to be both a right comb and a left comb, which is impossible.
+  Thus $a \ne b$.
+  Now let $(A, *) \models \iota(e'')$, so $(A, *) \models \iota(e)$.
+  Given any $\sigma : \N \to A$, set $z = \sigma(0)$ and $c_0 = (z * z) * z$; for any $x, y \in A$, evaluating $x_a * x_b = u$ at the assignment sending $a \mapsto x$ and all other indices to $y$ yields $x * y = c_0$.
+  Hence $(A, *) \models \iota(e')$, contradicting $\iota(e'') \not\models \iota(e')$.
+
+  \item \emph{Both sides have depth $1$: $t = x_a * x_b$ and $u = x_c * x_d$.}
+  They cannot both satisfy $a = b$ and $c = d$, since at least one of $t, u$ is a right comb.
+  \begin{itemize}[nosep]
+    \item \emph{Subcase \textup{(c1)}: one side is a square.}
+    By symmetry assume $a \ne b$ and $c = d$, so $e''$ is $x_a * x_b = x_c * x_c$.
+    Let $(A, *) \models \iota(e'')$ (hence $(A, *) \models \iota(e)$), fix $z \in A$ and $c_0 = (z * z) * z$ (recall $c_0 * w = w * c_0 = c_0$), and take any $x, y \in A$.
+    If $c = a$, sending $a \mapsto x$ and all other indices to $c_0$ yields $x * x = x * c_0 = c_0$, and then sending $a \mapsto x$ and other indices to $y$ gives $x * y = x * x = c_0$.
+    If $c = b$, sending $b \mapsto y$ and other indices to $c_0$ yields $y * y = c_0 * y = c_0$, and then sending $b \mapsto y$ and other indices to $x$ gives $x * y = y * y = c_0$.
+    If $c \notin \{a, b\}$, sending $a \mapsto x$, $b \mapsto y$, and other indices to $c_0$ gives $x * y = c_0 * c_0 = c_0$.
+    In every case $\iota(e'') \models \iota(e')$, a contradiction.
+
+    \item \emph{Subcase \textup{(c2)}: $a \ne b$, $c \ne d$, and $\{c, d\} \not\subseteq \{a, b\}$.}
+    Given $(A, *) \models \iota(e'')$, $z \in A$, $c_0 = (z * z) * z$, and $x, y \in A$, define $\tau$ by $\tau(a) = x$, $\tau(b) = y$, and $\tau(k) = c_0$ for $k \notin \{a, b\}$.
+    Since $c \notin \{a, b\}$ or $d \notin \{a, b\}$, at least one factor of $\tau(c) * \tau(d)$ equals $c_0$, so $x * y = \tau(c) * \tau(d) = c_0$ by~\eqref{eq:c0-absorb}.
+    Again $\iota(e'') \models \iota(e')$, a contradiction.
+
+    \item \emph{Subcase \textup{(c3)}: $a \ne b$, $c \ne d$, and $\{c, d\} \subseteq \{a, b\}$.}
+    Then either $(c, d) = (a, b)$, making $e''$ a tautology $x_a * x_b = x_a * x_b$ (contradicting $\iota(e) \not\models \iota(e'')$), or $(c, d) = (b, a)$, so $e''$ is the commutative law $x_a * x_b = x_b * x_a$.
+    However, $(\{0, 1\}, \wedge)$ with $x \wedge y = \min(x, y)$ is commutative and hence validates $\iota(e'')$, whereas it fails $\iota(e)$ since $(1 \wedge 0) \wedge 0 = 0 \ne 1 = 1 \wedge (1 \wedge 1)$, contradicting $\iota(e'') \models \iota(e)$.
+  \end{itemize}
+\end{enumerate}
+All cases lead to a contradiction, so no such $e'' \in \Eq$ exists.
+\end{proof}
+
+\subsection{Non-equationality of \texorpdfstring{$q$}{q} and completion of the proofs}
+
+\begin{lemma}[Equational transfer from $M_A$ to $M_B$; \leandecl{valid\_\allowbreak{}opB\_\allowbreak{}of\_\allowbreak{}valid\_\allowbreak{}opA}{671}]\label{lem:hsp}
+Every equation $d \in \Eq$ satisfying $M_A \models \iota(d)$ also satisfies $M_B \models \iota(d)$.
+\end{lemma}
+
+\begin{proof}
+In the direct square $M_A \times M_A$ with coordinatewise product $(x_1, y_1) * (x_2, y_2) = (x_1 *_A x_2, y_1 *_A y_2)$, consider the five-element subset
+\[
+  S := \bigl\{(0, 0),\, (1, 0),\, (0, 1),\, (2, 0),\, (0, 2)\bigr\} \subset \{0, 1, 2\}^2.
+\]
+The only non-$(0, 0)$ products of pairs in $S$ are $(1, 0) * (1, 0) = (2, 0)$ and $(0, 1) * (0, 1) = (0, 2)$, so $S$ is a submagma of $M_A \times M_A$.
+Define $\pi : S \to \{0, 1, 2, 3\}$ and a section $\iota_S : \{0, 1, 2, 3\} \to S$ by
+\[
+  \pi(0, 0) = 0, \quad \pi(1, 0) = 1, \quad \pi(0, 1) = 2, \quad \pi(2, 0) = \pi(0, 2) = 3,
+\]
+and $\iota_S(0) = (0, 0)$, $\iota_S(1) = (1, 0)$, $\iota_S(2) = (0, 1)$, $\iota_S(3) = (2, 0)$, so $\pi \circ \iota_S = \mathrm{id}$.
+Inspection of all $25$ pairs in $S \times S$ confirms that $\pi(u * v) = \pi(u) *_B \pi(v)$: indeed $(1, 0) * (1, 0) = (2, 0) \mapsto 3 = 1 *_B 1$, $(0, 1) * (0, 1) = (0, 2) \mapsto 3 = 2 *_B 2$, and every other product in $S$ maps to $0$ on both sides.
+Thus $\pi : S \to M_B$ is a surjective magma homomorphism, placing $M_B \in \HSP(M_A)$.
+
+Explicitly, given any $d = (t, u) \in \Eq$ with $M_A \models \iota(d)$ and any $\sigma : \N \to \{0, 1, 2, 3\}$, write $\iota_S(\sigma(k)) = (\sigma_1(k), \sigma_2(k))$.
+By induction on $s \in \mathcal{T}$, $(\sigma_1(s), \sigma_2(s)) \in S$ and $\pi(\sigma_1(s), \sigma_2(s)) = \sigma(s)$ in $M_B$.
+Since $M_A \models \iota(d)$, we have $\sigma_1(t) = \sigma_1(u)$ and $\sigma_2(t) = \sigma_2(u)$, whence
+\[
+  \sigma(t) = \pi\bigl(\sigma_1(t), \sigma_2(t)\bigr)
+  = \pi\bigl(\sigma_1(u), \sigma_2(u)\bigr) = \sigma(u). \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of Theorems~\ref{thm:main} and~\ref{thm:noneq}]
+Combining Lemma~\ref{lem:chain}, Proposition~\ref{prop:adj}, and Proposition~\ref{prop:univ} proves Theorem~\ref{thm:main} in every universe $\mathcal{U}$.
+For Theorem~\ref{thm:noneq} (\leandecl{not\_\allowbreak{}equational\_\allowbreak{}quasiMid}{730}), suppose there existed a set $T \subseteq \Eq$ whose models in $\mathcal{U}$ were precisely the models of $q$ in $\mathcal{U}$.
+Since $M_A \models q$, lifting $M_A$ to $\mathcal{U}$ and projecting back shows that $M_A \models \iota(d)$ for every $d \in T$.
+By Lemma~\ref{lem:hsp}, $M_B \models \iota(d)$ for every $d \in T$ as well.
+Lifting $M_B$ to $\mathcal{U}$ then yields $M_B \models q$, contradicting $M_B \not\models q$ from the proof of Lemma~\ref{lem:chain}.
+\end{proof}
+
+\section{Concluding Remarks and Lean 4 Formalization}\label{sec:remarks}
+
+\begin{remark}[Single equations versus multi-equation theories and varieties]\label{rem:lattice}
+In exact accordance with~\cite{MO480132}, Theorem~\ref{thm:main} works in the implication preorder $(\Eq, <)$ of \emph{single} equations rather than the full lattice $\mathcal{L}_{\mathrm{eq}}$ of equational theories (arbitrary deductively closed sets of equations).
+Between $\Th(e)$ and $\Th(e')$ in $\mathcal{L}_{\mathrm{eq}}$ there do exist strictly intermediate finitely based equational theories that are not one-based, such as the commutative $3$-nilpotent theory $\Th(e,\, x_0 * x_1 = x_1 * x_0)$ and the square-zero $3$-nilpotent theory $\Th(e,\, x_0 * x_0 = x_1 * x_1)$: by Proposition~\ref{prop:adj}, no single identity can encode both left/right $3$-nilpotence and commutativity (or square-annihilation) without collapsing to $e'$.
+
+Even in the full lattice of magma varieties (dually, $\mathcal{L}_{\mathrm{eq}}$), the same phenomenon separates varieties from quasivarieties~\cite{Malcev1973,Gorbunov1998}: the variety $\mathcal{V}_A = \HSP(M_A)$ generated by $M_A$ and the variety $\mathcal{V}_0 = \Mod(e')$ of zero magmas have the strict quasivariety $\SP(M_A)$ sandwiched between them ($\mathcal{V}_0 \subsetneq \SP(M_A) \subsetneq \mathcal{V}_A$), because $M_B \in \HSP(M_A) \setminus \Mod(q)$ by Lemma~\ref{lem:hsp} whereas $M_A \in \Mod(q) \setminus \mathcal{V}_0$.
+Notice also that $q$ is incomparable with both $\Th(e,\, x_0 * x_1 = x_1 * x_0)$ and $\Th(e,\, x_0 * x_0 = x_1 * x_1)$: the $4$-element magma on $\{0, 1, 2, 3\}$ with $1 * 1 = 1 * 2 = 3$ (and all other products $0$) validates $q$ (as non-zero outputs require left factor $1$, and $1 * 1 = 3 \ne 0$) while violating both commutativity and $x_0 * x_0 = x_1 * x_1$.
+\end{remark}
+
+\subsection*{Formal verification in Lean~4}
+All definitions, lemmas, propositions, and theorems of Sections~\ref{sec:intro}--\ref{sec:proofs} are formally verified in Lean~4 in the self-contained 812-line module \lcode{Mathoverflow480132.lean} (namespace \lcode{Mathoverflow480132}), paired with the 85-line specification \lcode{Challenge.lean} and mechanically verified by \lcode{comparator}.
+The development requires only two minimal library imports (\lcode{Mathlib.Data.Nat.Notation} and \lcode{Mathlib.Tactic.SplitIfs}), uses zero \lcode{sorry}, zero custom axioms, zero \lcode{decide} tactic or \lcode{native\_decide} calls, and does not invoke \lcode{Classical.choice}: \lcode{\#print axioms} confirms that all three exported theorems depend exclusively on \lcode{propext} and \lcode{Quot.sound}.
+Table~\ref{tab:lean} summarizes the exact declaration alignment.
+
+\begin{table}[htb]
+\centering
+\caption{Correspondence between paper statements and Lean~4 declarations in \lcode{Mathoverflow480132.lean}.}\label{tab:lean}
+\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+Paper reference & Lean~4 declaration (\lcode{Mathoverflow480132.*}) & Line \\
+\midrule
+Syntax and semantics & \lcode{Term}, \lcode{Equation}, \lcode{QuasiEquation} & 49, 59, 66 \\
+Implication order & \lcode{asQuasi}, \lcode{implies}, \lcode{strictlyBelow} & 77, 80, 84 \\
+Equations~\eqref{eq:e-def}--\eqref{eq:q-def} & \lcode{eqWeak}, \lcode{eqStrong}, \lcode{quasiMid} & 88, 92, 97 \\
+Proposition~\ref{prop:univ} & \lcode{implies\_iff\_implies\_zero} & 132 \\
+Finite magmas $M_A, M_B, M_L$ & \lcode{opA}, \lcode{opB}, \lcode{opL} & 227, 234, 241 \\
+Lemma~\ref{lem:chain} & \lcode{strictlyBelow\_eqWeak\_quasiMid} & 352 \\
+Lemma~\ref{lem:chain} (cont.) & \lcode{strictlyBelow\_quasiMid\_eqStrong} & 355 \\
+Lemma~\ref{lem:opL} & \lcode{eval\_opL\_eq\_zero\_of\_not\_rightComb} & 398 \\
+Proposition~\ref{prop:adj} & \lcode{no\_equation\_strictly\_between} & 549 \\
+Lemma~\ref{lem:hsp} & \lcode{valid\_opB\_of\_valid\_opA} & 671 \\
+Theorem~\ref{thm:main} & \lcode{mathoverflow\_480132} & 752 \\
+Theorem~\ref{thm:noneq} & \lcode{mathoverflow\_480132\_not\_equational} & 780 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Acknowledgments}
+Proof discovery, Lean~4 formalization, and manuscript preparation were carried out collaboratively by the first author and Gemini (Google DeepMind), with every theorem independently checked by the Lean~4 kernel and \lcode{comparator}.
+
+\begin{thebibliography}{99}
+
+\bibitem{Birkhoff1935}
+G.~Birkhoff, \emph{On the structure of abstract algebras}, Proc.\ Cambridge Philos.\ Soc.\ \textbf{31} (1935), no.~4, 433--454.
+
+\bibitem{ETP2025}
+G.~Bolan et al., \emph{The Equational Theories Project: advancing collaborative mathematical research at scale}, preprint (2025), \url{https://arxiv.org/abs/2512.07087}.
+
+\bibitem{Gorbunov1998}
+V.~A.~Gorbunov, \emph{Algebraic Theory of Quasivarieties}, Siberian School of Algebra and Logic, Plenum Publishing, New York, 1998.
+
+\bibitem{Jezek1981}
+J.~Je\v{z}ek, \emph{The lattice of equational theories. Part~I: modular elements}, Czechoslovak Math.\ J.\ \textbf{31} (1981), no.~1, 127--152.
+
+\bibitem{KalickiScott1955}
+J.~Kalicki and D.~Scott, \emph{Equational completeness of abstract algebras}, Indag.\ Math.\ \textbf{17} (1955), 650--659.
+
+\bibitem{Malcev1966}
+A.~I.~Mal'cev, \emph{Several remarks on quasivarieties of algebraic systems}, Algebra i Logika \textbf{5} (1966), no.~3, 3--9.
+
+\bibitem{Malcev1973}
+A.~I.~Mal'cev, \emph{Algebraic Systems}, Grundlehren der mathematischen Wissenschaften, vol.~192, Springer-Verlag, Berlin--New York, 1973.
+
+\bibitem{McKenzie1971}
+R.~McKenzie, \emph{Definability in lattices of equational theories}, Ann.\ Math.\ Logic \textbf{3} (1971), no.~2, 197--237.
+
+\bibitem{McNulty1992}
+G.~F.~McNulty, \emph{A field guide to equational logic}, J.\ Symbolic Comput.\ \textbf{14} (1992), no.~4, 371--397.
+
+\bibitem{MO480132}
+user107952, \emph{Are there two equations with no equation strictly between them, but at least one quasi-equation between them?}, MathOverflow question~480132 (2024), \url{https://mathoverflow.net/questions/480132} (cross-posted from Mathematics Stack Exchange question~4977362, \url{https://math.stackexchange.com/questions/4977362}).
+
+\bibitem{Tarski1968}
+A.~Tarski, \emph{Equational logic and equational theories of algebras}, in \emph{Contributions to Mathematical Logic} (Hannover, 1966), North-Holland, Amsterdam, 1968, pp.~275--288.
+
+\bibitem{Taylor1979}
+W.~Taylor, \emph{Equational logic}, Houston J.\ Math.\ (Survey), 1979, pp.~1--83.
+
+\end{thebibliography}
+
+\end{document}
